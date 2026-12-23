@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createPortal, flushSync } from 'react-dom';
 import { Button, Select, Input, Menu, Card, PageHeader, SectionCard, MetricCard, Table, Tabs, Tag, Tooltip, Segmented, Modal, Drawer, SaasProvider, colors } from './components';
 import { Breadcrumb } from 'antd';
+import { EventMarketing, takeEventNavigation, resetEventMarketing, type EventPage } from './EventMarketing';
 import type { MenuProps } from 'antd';
 
 const host = document.getElementById('indigo-root')!;
@@ -51,8 +52,8 @@ function convert(node:Node,key:number|string):ReactNode{if(node.nodeType===Node.
 import React from 'react';
 
 function preparePage(){clearViews('main','nav');pageEnhanced=false;}
-function enhancePage(){if(pageEnhanced)return;pageEnhanced=true;const nav=document.getElementById('nav')!,main=document.getElementById('main')!;const navCopy=nav.cloneNode(true) as HTMLElement;const mainCopy=main.cloneNode(true) as HTMLElement;nav.replaceChildren();main.replaceChildren();portals.set('nav',{target:nav,content:<MenuView nav={navCopy}/>,revision:++revision});portals.set('main',{target:main,content:<>{childrenOf(mainCopy)}</>,revision:++revision});commit();}
+function enhancePage(){if(pageEnhanced)return;pageEnhanced=true;const nav=document.getElementById('nav')!,main=document.getElementById('main')!;const navCopy=nav.cloneNode(true) as HTMLElement;const mainCopy=main.cloneNode(true) as HTMLElement;nav.replaceChildren();main.replaceChildren();portals.set('nav',{target:nav,content:<MenuView nav={navCopy}/>,revision:++revision});const eventPage=mainCopy.querySelector<HTMLElement>('[data-event-page]');const content=eventPage?<EventMarketing page={eventPage.dataset.eventPage as EventPage} shops={JSON.parse(eventPage.dataset.eventShops||'[]')} initialSelection={takeEventNavigation()} onNavigate={page=>invokeGlobal('go('+JSON.stringify('event'+page[0].toUpperCase()+page.slice(1))+')')}/>:<>{childrenOf(mainCopy)}</>;portals.set('main',{target:main,content,revision:++revision});commit();}
 function clearLayer(){clearViews('layer');}
 function enhanceLayer(){const target=document.getElementById('layer')!;const modal=target.querySelector('.modal');const drawer=target.querySelector('.drawer');const el=(modal||drawer) as HTMLElement|null;if(!el)return;const title=plainText(el.querySelector('.modal-header h2'));const body=el.querySelector('.modal-body')!,footer=el.querySelector('.modal-footer')!;const bodyContent=<div className="kit-overlay-body">{childrenOf(body)}</div>;const footerContent=<div className="kit-overlay-footer">{childrenOf(footer)}</div>;const close=()=>invokeGlobal('closeLayer()');target.replaceChildren();const content=modal?<Modal open getContainer={false} title={title} width={el.classList.contains('wide')?720:560} onCancel={close} footer={footerContent} className="kit-modal" destroyOnClose keyboard>{bodyContent}</Modal>:<Drawer open getContainer={false} title={title} width={Math.min(480,window.innerWidth-16)} onClose={close} footer={footerContent} className="kit-drawer" keyboard>{bodyContent}</Drawer>;replaceView('layer',target,content);}
 function showToast(text:string){const target=document.getElementById('toasts')!;clearViews('toast');target.replaceChildren();replaceView('toast',target,<div className="kit-toast"><span className="kit-toast-dot"/>{text}</div>);window.setTimeout(()=>clearViews('toast'),3400);}
-export const bridge={preparePage,enhancePage,clearLayer,enhanceLayer,showToast};
+export const bridge={preparePage,enhancePage,clearLayer,enhanceLayer,showToast,resetEventMarketing};

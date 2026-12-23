@@ -1,6 +1,6 @@
-# 公域运营一期交互原型
+# 公域运营系统交互原型
 
-基于 Indigo SaaS Kit、React、TypeScript、Ant Design 5 和 ECharts 的独立前端原型，使用本地模拟数据演示公域运营的 15 张分析报表以及店铺管理、数据设置。
+基于 Indigo SaaS Kit、React、TypeScript、Ant Design 5 和 ECharts 的独立前端原型，使用本地模拟数据演示公域运营系统的 15 张经营分析报表、事件营销场景与计划管理，以及店铺管理和数据设置。
 
 ## 快速预览
 
@@ -31,9 +31,10 @@ npm run build
 - `src/main.tsx` 应用启动和离线资源加载。
 - `src/adapter.tsx` 连接 Ant Design 业务组件和模拟报表交互。
 - `src/report-engine.js` 模拟订单数据、客户和商品指标、报表筛选、配置及 Excel 导出。
-- `src/report-theme.css` 报表布局和 Indigo 主题适配。
+- `src/report-theme.css` 报表布局、统一导航和 Indigo 主题适配。
+- `src/EventMarketing.tsx`、`src/mocks/events.ts` 和 `src/event-marketing.css` 事件营销模块的界面、模拟场景、计划和执行数据。
 - `src/theme/` 蓝紫色主题及中文 Provider。
 - `src/components/` 可复用业务组件与标准控件入口。
 - `docs/index.html` 当前版本独立离线演示文件。
 
-配置发布、店铺授权、报表数据与权限均为本地模拟逻辑。项目用于产品评审和前端交互演示。
+配置发布、店铺授权、报表数据、营销计划草稿、执行记录与权限均为本地模拟逻辑。项目用于产品评审和前端交互演示。

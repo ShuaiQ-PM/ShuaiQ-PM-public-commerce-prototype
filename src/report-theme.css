@@ -215,3 +215,17 @@ body{background:#F6F7FB;font-family:Inter,-apple-system,BlinkMacSystemFont,'Ping
 .rfm-legend i{background:linear-gradient(90deg,#A5A0E6,#EFEEFC)!important}
 .kit-data-table .ant-table-tbody>tr.ant-table-measure-row>th.ant-table-measure-cell{padding-block:0!important;border:0!important;height:0!important;min-height:0!important;max-height:0!important;line-height:0!important}
 .kit-data-table tr.ant-table-measure-row{visibility:collapse!important;height:0!important}
+
+/* Integrated product navigation */
+.header{justify-content:flex-start;gap:24px}
+.header .brand{flex-shrink:0;gap:10px}
+.header .brand img.system-logo{width:32px;height:32px;object-fit:contain}
+.header .system-name{font-size:17px;font-weight:650;letter-spacing:0;color:var(--ink)}
+.header-right{margin-left:auto}
+.system-navigation{display:flex;align-self:stretch;align-items:stretch;gap:12px;min-width:0}
+.system-navigation button{font:inherit;font-size:14px;font-weight:500;border:0;border-bottom:2px solid transparent;background:transparent;border-radius:0;color:var(--colors-foreground-muted);padding:0 13px;cursor:pointer;white-space:nowrap}
+.system-navigation button:hover{color:var(--colors-primary);background:var(--colors-hover)}
+.system-navigation button.active{color:var(--colors-primary);border-bottom-color:var(--colors-primary);font-weight:600}
+.system-navigation button:focus-visible{outline:2px solid var(--colors-focus);outline-offset:-3px}
+@media(max-width:1050px){.header{gap:12px}.system-navigation{gap:4px}.system-navigation button{padding:0 9px}}
+@media(max-width:680px){.header .system-name{font-size:14px}.header .brand{gap:5px}.header .brand img.system-logo{width:26px;height:26px}.header{gap:5px}.system-navigation{gap:0}.system-navigation button{font-size:12px;padding:0 6px}.header-right .avatar{display:none}}
