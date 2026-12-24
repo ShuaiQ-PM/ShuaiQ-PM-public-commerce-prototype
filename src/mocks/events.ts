@@ -47,9 +47,10 @@ export const scenes: Scene[] = [
   {id:'product-repeat',group:'retention',name:'商品回购营销',trigger:'商品达到预计复购周期',description:'提醒客户按需补货或再次购买。',platforms:tb},
   {id:'festival',group:'retention',name:'节日营销',trigger:'到达设定节日',description:'在节日期间向目标客户发送关怀。',platforms:tb},
 ];
+export type ConditionField = '订单金额'|'子订单数量'|'商品名称';
 export type AudienceMode = 'all'|'recommended'|'custom'|'rfm';
 export type PlanConfig = {
-  conditionEnabled:boolean; conditionField:string; conditionOp:string; conditionValue?:number;
+  conditionEnabled:boolean; conditionField:ConditionField; conditionOp:string; conditionValue?:number|string;
   delay:string; frequency:'limited'|'unlimited'; frequencyDays:number; frequencyTimes:number;
   audience:AudienceMode; audienceGroups:string[]; includeUnpaid:boolean; excludeWechat:boolean;
   excludeRepeated:boolean; repeatDays:number; smsEnabled:boolean; signature?:string; templateId?:string; remark?:string;

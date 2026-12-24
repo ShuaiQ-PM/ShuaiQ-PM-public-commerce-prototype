@@ -3,7 +3,7 @@ import { App, Button, Card, Checkbox, DatePicker, Form, Input, InputNumber, Moda
 import { ArrowLeftOutlined, CheckCircleFilled, DownOutlined, InfoCircleOutlined, PlusOutlined, UpOutlined, UserOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { PageHeader } from './components/shared';
-import { defaultPlanConfig, smsSignatures, smsTemplates, type AudienceMode, type Plan, type PlanConfig, type Platform, type Scene, type Shop } from './mocks/events';
+import { defaultPlanConfig, smsSignatures, smsTemplates, type AudienceMode, type ConditionField, type Plan, type PlanConfig, type Platform, type Scene, type Shop } from './mocks/events';
 
 export type PlanValues = Pick<Plan,'name'|'sceneId'|'shopId'|'startAt'|'endAt'|'config'>;
 type FormValues = PlanConfig & {name:string;sceneId:string;shopId:string;period:[Dayjs,Dayjs]};
@@ -20,6 +20,9 @@ const rfmGroups=['重要价值客户','重要发展客户','重要保持客户',
 const delayOptions=[['immediate','立即'],['5m','5 分钟后'],['15m','15 分钟后'],['30m','30 分钟后'],['1h','1 小时后'],['2h','2 小时后'],['1d','1 天后']].map(([value,label])=>({value,label}));
 const dateFormat='YYYY-MM-DD HH:mm:ss';
 const numericOptions=[{label:'等于',value:'eq'},{label:'大于',value:'gt'},{label:'大于等于',value:'gte'},{label:'小于',value:'lt'},{label:'小于等于',value:'lte'}];
+const conditionFields:ConditionField[]=['订单金额','子订单数量','商品名称'];
+const conditionOptions=conditionFields.map(field=>({label:field,value:field}));
+const nameOptions=[{label:'包含',value:'contains'},{label:'不包含',value:'notContains'},{label:'等于',value:'eq'}];
 function Section({title,children}:{title:string;children:ReactNode}){return <section className="plan-form-section"><h2>{title}</h2><div className="plan-form-content">{children}</div></section>}
 function AudienceCards({value='all',onChange,estimate,disabled}:{value?:AudienceMode;onChange?:(value:AudienceMode)=>void;estimate:number|null;disabled?:boolean}){
  return <div className="audience-grid" role="radiogroup" aria-label="选择受众用户">{audienceOptions.map(item=><button type="button" key={item.value} role="radio" aria-checked={value===item.value} disabled={disabled} className={'audience-card'+(value===item.value?' selected':'')} onClick={()=>onChange?.(item.value)}><div className="audience-card-head"><strong>{item.name}</strong>{value===item.value&&<span>预估人数 {estimate===null?'—':estimate.toLocaleString('zh-CN')} <CheckCircleFilled/></span>}</div><div className="audience-card-desc">{item.description}</div></button>)}</div>
@@ -35,6 +38,10 @@ export function MarketingPlanEditor({platform,shops,scenes,initialScene,initialS
  const sceneId=Form.useWatch('sceneId',form)??initial.sceneId;
  const shopId=Form.useWatch('shopId',form)??initial.shopId;
  const conditionEnabled=Form.useWatch('conditionEnabled',form)??initial.conditionEnabled;
+ const conditionField=Form.useWatch('conditionField',form)??initial.conditionField;
+ const nameCondition=conditionField==='商品名称';
+ const quantityCondition=conditionField==='子订单数量';
+ const conditionDisabled=!conditionEnabled||readOnly;
  const frequency=Form.useWatch('frequency',form)??initial.frequency;
  const audience=Form.useWatch('audience',form)??initial.audience;
  const audienceGroups=Form.useWatch('audienceGroups',form)??initial.audienceGroups;
@@ -61,6 +68,12 @@ export function MarketingPlanEditor({platform,shops,scenes,initialScene,initialS
  const ratio=audience==='all'?1:audienceGroups.length?(audience==='recommended'?0.34:audience==='custom'?0.19:0.24)*Math.min(audienceGroups.length,3):0;
  const estimate=shopId?Math.max(0,Math.round(base*ratio*(includeUnpaid?1:.86)*(excludeWechat?.9:1)*(excludeRepeated?.93:1))):null;
  function changeScene(){form.setFieldValue('templateId',undefined)}
+ function changeConditionField(field:ConditionField){
+  form.setFields([
+   {name:'conditionOp',value:field==='商品名称'?'contains':'eq',errors:[]},
+   {name:'conditionValue',value:undefined,errors:[]},
+  ]);
+ }
  function openTemplates(){setSelectedTemplateId(templateId);setTemplateSearch('');setTemplateKind('all');setTemplateOpen(true)}
  function saveTemplate(){if(!selectedTemplateId){message.warning('请选择短信模板');return}form.setFieldValue('templateId',selectedTemplateId);setTemplateOpen(false)}
  function submit(values:FormValues){
@@ -69,6 +82,7 @@ export function MarketingPlanEditor({platform,shops,scenes,initialScene,initialS
   if(!packageScene&&(!values.signature||!values.templateId)){setCollapsed(false);message.warning('请选择短信签名和模板');return}
   if(!packageScene&&selectedTemplate?.kind==='推广短信'&&values.period.some(d=>d.hour()<9||d.hour()>20||(d.hour()===20&&(d.minute()>0||d.second()>0)))){form.setFields([{name:'period',errors:['推广短信的开始及结束时间需在 09:00–20:00 之间']}]);return}
   const {name,sceneId,shopId,period,...config}=values;
+  if(typeof config.conditionValue==='string')config.conditionValue=config.conditionValue.trim();
   setSubmitting(true);onSubmit({name:name.trim(),sceneId,shopId,startAt:period[0].format(dateFormat),endAt:period[1].format(dateFormat),config:{...defaultPlanConfig,...config}});
  }
  const formTitle=readOnly?'计划详情':mode==='edit'?'编辑营销计划':'新建营销计划';
@@ -83,9 +97,11 @@ export function MarketingPlanEditor({platform,shops,scenes,initialScene,initialS
      <Form.Item label=" " className="condition-item">
       <div className="plan-rule-box">
        <Form.Item name="conditionEnabled" valuePropName="checked" noStyle><Checkbox>筛选条件</Checkbox></Form.Item>
-       <Form.Item name="conditionField" noStyle><Select aria-label="条件字段" style={{width:152}} disabled={!conditionEnabled||readOnly} options={[{value:'订单金额',label:'订单金额'},{value:'商品件数',label:'商品件数'}]}/></Form.Item>
-       <Form.Item name="conditionOp" noStyle><Select aria-label="条件运算符" style={{width:128}} disabled={!conditionEnabled||readOnly} options={numericOptions}/></Form.Item>
-       <Form.Item name="conditionValue" noStyle rules={[{required:conditionEnabled,message:'请输入筛选数值'}]}><InputNumber aria-label="筛选数值" min={0} precision={2} disabled={!conditionEnabled||readOnly} placeholder="请输入数字" style={{width:184}}/></Form.Item>
+       <Form.Item name="conditionField" noStyle><Select aria-label="条件字段" style={{width:152}} disabled={conditionDisabled} options={conditionOptions} onChange={changeConditionField}/></Form.Item>
+       <Form.Item name="conditionOp" noStyle><Select aria-label="条件运算符" style={{width:128}} disabled={conditionDisabled} options={nameCondition?nameOptions:numericOptions}/></Form.Item>
+       <Form.Item key={conditionField} name="conditionValue" noStyle rules={conditionEnabled?(nameCondition?[{required:true,whitespace:true,message:'请输入商品名称'}]:[{required:true,type:quantityCondition?'integer':'number',min:0,message:quantityCondition?'请输入非负整数':'请输入有效金额'}]):[]}>
+        {nameCondition?<Input aria-label="商品名称" disabled={conditionDisabled} placeholder="请输入商品名称" style={{width:240}}/>:<InputNumber aria-label={conditionField} min={0} precision={quantityCondition?0:2} disabled={conditionDisabled} placeholder={quantityCondition?'请输入整数':'请输入金额'} style={{width:184}}/>}
+       </Form.Item>
       </div>
      </Form.Item>
      <Form.Item label="关怀时效" required><Space wrap><span>任务条件触发后</span><Form.Item name="delay" noStyle rules={[{required:true,message:'请选择关怀时效'}]}><Select aria-label="关怀时效" style={{width:160}} options={delayOptions}/></Form.Item></Space></Form.Item>
