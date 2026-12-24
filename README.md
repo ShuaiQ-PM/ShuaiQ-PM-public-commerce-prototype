@@ -33,6 +33,7 @@ npm run build
 - `src/report-engine.js` 模拟订单数据、客户和商品指标、报表筛选、配置及 Excel 导出。
 - `src/report-theme.css` 报表布局、统一导航和 Indigo 主题适配。
 - `src/EventMarketing.tsx`、`src/mocks/events.ts` 和 `src/event-marketing.css` 事件营销模块的界面、模拟场景、计划和执行数据。
+- `src/MarketingPlanEditor.tsx` 营销计划完整配置表单及短信模板预览。
 - `src/theme/` 蓝紫色主题及中文 Provider。
 - `src/components/` 可复用业务组件与标准控件入口。
 - `docs/index.html` 当前版本独立离线演示文件。

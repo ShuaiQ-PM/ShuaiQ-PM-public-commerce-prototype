@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react';
-import { App as AntApp, Breadcrumb, Button, Card, Checkbox, Empty, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
-import { BellOutlined, CalendarOutlined, CreditCardOutlined, GiftOutlined, PlusOutlined, SearchOutlined, TeamOutlined, TruckOutlined, UndoOutlined } from '@ant-design/icons';
+import { App as AntApp, Breadcrumb, Button, Card, Checkbox, DatePicker, Dropdown, Empty, Input, Modal, Pagination, Select, Table, Tabs, Tag, Typography } from 'antd';
+import { BellOutlined, CalendarOutlined, CreditCardOutlined, GiftOutlined, PlusOutlined, SearchOutlined, TeamOutlined, TruckOutlined, UndoOutlined, EllipsisOutlined, SendOutlined, UserOutlined, MessageOutlined, RightOutlined } from '@ant-design/icons';
 import type { ReactNode } from 'react';
-import { PageHeader, StatusTag } from './components/shared';
+import { PageHeader } from './components/shared';
 import { groups, scenes, initialPlans, records } from './mocks/events';
-import type { Plan, Scene, Platform, Shop } from './mocks/events';
+import type { Plan, PlanStatus, Scene, Platform, Shop } from './mocks/events';
 import './event-marketing.css';
+import { MarketingPlanEditor, type PlanValues } from './MarketingPlanEditor';
+import type { Dayjs } from 'dayjs';
+import type { MenuProps } from 'antd';
 
 export type EventPage = 'scenes'|'plans'|'records'|'stats';
 type Page = EventPage;
-type NavigationOptions = {sceneId?:string;planId?:number;status?:string};
+type NavigationOptions = {sceneId?:string;planId?:number;status?:string;create?:boolean;createSceneId?:string};
+type EditorState={mode:'create'|'edit'|'view'|'copy';sceneId?:string;plan?:Plan};
 let session:{shops:Partial<Record<Platform,string>>;plans:Plan[]} = {shops:{},plans:initialPlans.slice()};
 let pendingNavigation:NavigationOptions = {};
 export function resetEventMarketing(){session={shops:{},plans:initialPlans.slice()};pendingNavigation={}}
@@ -17,7 +21,8 @@ export function takeEventNavigation(){const options=pendingNavigation;pendingNav
 const pageNames:Record<Page,string> = {scenes:'营销场景',plans:'营销计划',records:'执行记录',stats:'效果分析'};
 const groupIcons:Record<string,ReactNode> = {payment:<CreditCardOutlined/>,order:<BellOutlined/>,logistics:<TruckOutlined/>,afterSale:<UndoOutlined/>,package:<GiftOutlined/>,member:<TeamOutlined/>,retention:<CalendarOutlined/>};
 const sceneById = Object.fromEntries(scenes.map(s=>[s.id,s]));
-const statusOptions = [{label:'全部状态',value:'all'},{label:'运行中',value:'active'},{label:'草稿',value:'draft'},{label:'已暂停',value:'paused'}];
+const statusMeta:Record<PlanStatus,{label:string;color?:string}>={active:{label:'运行中',color:'success'},draft:{label:'未开启'},paused:{label:'已暂停',color:'warning'},ended:{label:'已结束'}};
+const statusOptions = [{label:'全部状态',value:'all'},...Object.entries(statusMeta).map(([value,item])=>({label:item.label,value}))];
 const dateOptions = [{label:'近 7 日',value:'7'},{label:'近 30 日',value:'30'},{label:'本月',value:'month'}];
 
 function SceneCard({scene,activeCount,canCreate,onCreate,onPlans}:{scene:Scene;activeCount:number;canCreate:boolean;onCreate:()=>void;onPlans:()=>void}){
@@ -28,8 +33,25 @@ function SceneCard({scene,activeCount,canCreate,onCreate,onPlans}:{scene:Scene;a
   </Card>
 }
 
+function PlanCard({plan,shopName,onAction}:{plan:Plan;shopName:string;onAction:(action:string)=>void}){
+ const attempts=records.filter(r=>r.planId===plan.id);
+ const reached=new Set(attempts.map(r=>r.customerId)).size;
+ const succeeded=new Set(attempts.filter(r=>r.result==='成功').map(r=>r.customerId)).size;
+ const status=statusMeta[plan.status];
+ const actions:MenuProps['items']=[{key:'view',label:'查看详情'},...(plan.status==='draft'||plan.status==='paused'?[{key:'edit',label:'编辑计划'},{key:'enable',label:'开启任务'}]:[]),...(plan.status==='active'?[{key:'pause',label:'暂停任务'}]:[]),...(plan.status==='active'||plan.status==='paused'?[{key:'end',label:'结束任务'}]:[]),{key:'copy',label:'复制计划'},{type:'divider' as const},{key:'records',label:'执行记录'},{key:'stats',label:'效果分析'},...(plan.status==='draft'?[{type:'divider' as const},{key:'delete',label:'删除计划',danger:true}]:[])];
+ return <Card className="marketing-plan-card">
+  <div className="plan-card-header"><div className="plan-card-identity"><button className="plan-name" onClick={()=>onAction('view')}>{plan.name}</button><div className="plan-card-time">起止时间　{plan.startAt} — {plan.endAt}</div><div className="plan-card-shop">{shopName}</div></div><Dropdown menu={{items:actions,onClick:({key})=>onAction(key)}} trigger={['click']} placement="bottomRight"><Button shape="circle" icon={<EllipsisOutlined/>} aria-label={plan.name+' 更多操作'}/></Dropdown></div>
+  <div className="plan-card-metrics">
+   <div className="plan-metric"><span className="plan-metric-label"><span className="plan-metric-icon trigger"><SendOutlined/></span>触发场景</span><strong className="plan-scene-value">{sceneById[plan.sceneId]?.name||'—'}</strong></div>
+   <div className="plan-metric"><span className="plan-metric-label"><span className="plan-metric-icon customers"><UserOutlined/></span>触达人数</span><strong>{reached.toLocaleString('zh-CN')}</strong></div>
+   <div className="plan-metric"><span className="plan-metric-label"><span className="plan-metric-icon success"><MessageOutlined/></span>触达成功人数</span><button className="plan-success-value" onClick={()=>onAction('records')}>{succeeded.toLocaleString('zh-CN')}<RightOutlined/></button></div>
+   <div className="plan-card-status"><Tag color={status.color}>{status.label}</Tag></div>
+  </div>
+ </Card>
+}
+
 export function EventMarketing({page,platform,shops,onNavigate,initialSelection}:{page:Page;platform:Platform;shops:Shop[];onNavigate:(page:Page)=>void;initialSelection:NavigationOptions}){
-  const {message}=AntApp.useApp();
+  const {message,modal}=AntApp.useApp();
   const shopById=Object.fromEntries(shops.map(s=>[s.id,s]));
   const savedShop=session.shops[platform];
   const [shop,setShop]=useState(savedShop&&shopById[savedShop]?savedShop:'all');
@@ -41,9 +63,14 @@ export function EventMarketing({page,platform,shops,onNavigate,initialSelection}
   const [status,setStatus]=useState(initialSelection.status??'all');
   const [dateRange,setDateRange]=useState('7');
   const [plans,setPlans]=useState(session.plans);
-  const [creating,setCreating]=useState(false);
-  const [draftScene,setDraftScene]=useState<string>();
-  const [form]=Form.useForm<{name:string;sceneId:string;shopId:string}>();
+  const [editor,setEditor]=useState<EditorState|null>(initialSelection.create?{mode:'create',sceneId:initialSelection.createSceneId}:null);
+  const [querySearch,setQuerySearch]=useState('');
+  const [queryStatus,setQueryStatus]=useState(initialSelection.status??'all');
+  const [queryShop,setQueryShop]=useState(savedShop&&shopById[savedShop]?savedShop:'all');
+  const [queryScene,setQueryScene]=useState(initialSelection.sceneId??'all');
+  const [queryRange,setQueryRange]=useState<[Dayjs|null,Dayjs|null]|null>(null);
+  const [appliedRange,setAppliedRange]=useState<[string,string]|null>(null);
+  const [listPage,setListPage]=useState(1);
   const availableShops=shops;
   const scopedPlans=useMemo(()=>plans.filter(p=>shopById[p.shopId]&&(shop==='all'||p.shopId===shop)),[plans,shop,shops]);
   const visibleScenes=scenes.filter(s=>s.platforms.includes(platform));
@@ -54,29 +81,37 @@ export function EventMarketing({page,platform,shops,onNavigate,initialSelection}
     pendingNavigation=opts??{};session.shops[platform]=shop;onNavigate(next);
   }
   function changeShop(value:string){session.shops[platform]=value;setShop(value);setSceneFilter('all');setPlanFilter('all')}
-  function resetFilters(){session.shops[platform]='all';setShop('all');setSearch('');setGroup('all');setActiveOnly(false);setSceneFilter('all');setPlanFilter('all');setStatus('all');setDateRange('7')}
-  const filteredPlans=scopedPlans.filter(p=>(sceneFilter==='all'||p.sceneId===sceneFilter)&&(planFilter==='all'||String(p.id)===planFilter)&&(status==='all'||p.status===status)&&(!search||p.name.includes(search.trim())));
+  function resetFilters(){session.shops[platform]='all';setShop('all');setSearch('');setGroup('all');setActiveOnly(false);setSceneFilter('all');setPlanFilter('all');setStatus('all');setDateRange('7');setQuerySearch('');setQueryStatus('all');setQueryShop('all');setQueryScene('all');setQueryRange(null);setAppliedRange(null);setListPage(1)}
+  const filteredPlans=scopedPlans.filter(p=>(sceneFilter==='all'||p.sceneId===sceneFilter)&&(planFilter==='all'||String(p.id)===planFilter)&&(status==='all'||p.status===status)&&(!search||p.name.includes(search.trim()))&&(!appliedRange||(p.startAt.slice(0,10)>=appliedRange[0]&&p.startAt.slice(0,10)<=appliedRange[1])));
   const planIds=new Set(filteredPlans.map(p=>p.id));
   const startDate=dateRange==='7'?'2026-12-15':dateRange==='30'?'2026-11-22':'2026-12-01';
   const visibleRecords=records.filter(r=>planIds.has(r.planId)&&r.date.slice(0,10)>=startDate);
   const planOptions=[{label:'全部计划',value:'all'},...scopedPlans.map(p=>({label:p.name,value:String(p.id)}))];
   const sceneOptions=[{label:'全部场景',value:'all'},...visibleScenes.map(s=>({label:s.name,value:s.id}))];
   function openCreate(scene?:Scene){
-    form.resetFields();setDraftScene(scene?.id);form.setFieldsValue({sceneId:scene?.id,shopId:shop==='all'?undefined:shop});setCreating(true)
+    if(page==='scenes'){go('plans',{create:true,createSceneId:scene?.id});return}
+    setEditor({mode:'create',sceneId:scene?.id});window.scrollTo({top:0});
   }
-  async function saveDraft(){
-    const draft=await form.validateFields();
-    const id=Math.max(...plans.map(p=>p.id),0)+1;
-    session.plans=[{id,name:draft.name.trim(),sceneId:draft.sceneId,shopId:draft.shopId,status:'draft',date:'2026-12-22'},...plans];setPlans(session.plans);
-    setCreating(false);go('plans',{sceneId:draft.sceneId});message.success('已保存计划草稿');
+  function savePlan(values:PlanValues){
+    if(!editor)return;
+    const existing=editor.mode==='edit'?editor.plan:undefined;
+    const next:Plan={...values,id:existing?.id??Math.max(...plans.map(p=>p.id),0)+1,status:existing?.status??'draft',date:'2026-12-24'};
+    session.plans=existing?plans.map(p=>p.id===existing.id?next:p):[next,...plans];
+    setPlans(session.plans);setEditor(null);resetFilters();message.success(existing?'已保存修改':'创建成功，请手动开启任务');window.scrollTo({top:0});
+  }
+  function applyPlanFilters(){setSearch(querySearch);setStatus(queryStatus);setSceneFilter(queryScene);setShop(queryShop);session.shops[platform]=queryShop;setAppliedRange(queryRange?.[0]&&queryRange?.[1]?[queryRange[0].format('YYYY-MM-DD'),queryRange[1].format('YYYY-MM-DD')]:null);setListPage(1)}
+  function updatePlan(plan:Plan,status:PlanStatus){session.plans=plans.map(p=>p.id===plan.id?{...p,status}:p);setPlans(session.plans);message.success('任务状态已更新')}
+  function handlePlanAction(plan:Plan,action:string){
+    if(action==='view'||action==='edit'||action==='copy'){setEditor({mode:action,plan});window.scrollTo({top:0});return}
+    if(action==='records'||action==='stats'){go(action,{planId:plan.id});return}
+    if(action==='enable'){if(plan.endAt<'2026-12-24 00:00:00'){message.warning('任务执行周期已结束，请先编辑任务执行周期');return}if(!plan.config&&plan.status==='draft'){setEditor({mode:'edit',plan});message.info('请完善营销计划配置后开启');return}updatePlan(plan,'active');return}
+    if(action==='pause'||action==='end'){modal.confirm({title:action==='pause'?'暂停营销任务？':'结束营销任务？',content:plan.name,okText:'确认',cancelText:'取消',onOk:()=>updatePlan(plan,action==='pause'?'paused':'ended')});return}
+    if(action==='delete'){modal.confirm({title:'删除该营销计划？',content:plan.name,okText:'删除',okButtonProps:{danger:true},cancelText:'取消',onOk:()=>{session.plans=plans.filter(p=>p.id!==plan.id);setPlans(session.plans);setListPage(1);message.success('已删除')}})}
   }
   const planColumns=[
     {title:'计划名称',dataIndex:'name',key:'name',width:240,render:(v:string)=><Typography.Text strong>{v}</Typography.Text>},
     {title:'营销场景',dataIndex:'sceneId',key:'sceneId',render:(v:string)=>sceneById[v].name},
     {title:'店铺',dataIndex:'shopId',key:'shop',render:(v:string)=>shopById[v].name},
-    {title:'计划状态',dataIndex:'status',key:'status',render:(v:Plan['status'])=><StatusTag status={v}/>},
-    {title:'更新时间',dataIndex:'date',key:'date'},
-    {title:'操作',key:'action',render:(_:unknown,p:Plan)=><Space size={8}><Button type="link" size="small" onClick={()=>go('records',{planId:p.id})}>执行记录</Button><Button type="link" size="small" onClick={()=>go('stats',{planId:p.id})}>效果分析</Button></Space>},
   ];
   const recordColumns=[
     {title:'执行编号',dataIndex:'id',key:'id'},
@@ -94,33 +129,30 @@ export function EventMarketing({page,platform,shops,onNavigate,initialSelection}
     {title:'执行失败次数',dataIndex:'failed',key:'failed',align:'right' as const},
     {title:'执行成功率',key:'rate',align:'right' as const,render:(_:unknown,p:typeof stats[number])=>p.count?(p.succeeded/p.count*100).toFixed(2)+'%':'—'},
   ];
-  const candidateShops=availableShops.filter(s=>(shop==='all'||shop===s.id)&&(!draftScene||sceneById[draftScene].platforms.includes(s.platform)));
+  if(editor)return <div className="event-marketing"><Breadcrumb items={[{title:'公域运营'},{title:'事件营销'},{title:platform},{title:'营销计划'},{title:editor.mode==='view'?'计划详情':editor.mode==='edit'?'编辑计划':'新建计划'}]} className="crumb"/><MarketingPlanEditor key={editor.mode+'-'+(editor.plan?.id??editor.sceneId??'new')} platform={platform} shops={availableShops} scenes={visibleScenes} initialScene={editor.sceneId} initialShop={shop==='all'?undefined:shop} plan={editor.plan} mode={editor.mode} onCancel={()=>{setEditor(null);window.scrollTo({top:0})}} onSubmit={savePlan}/></div>;
   return <div className="event-marketing">
         <Breadcrumb items={[{title:'公域运营'},{title:'事件营销'},{title:platform},{title:pageNames[page]}]} className="crumb"/>
-        <PageHeader title={platform+' · '+pageNames[page]} titleLevel={1} actions={page==='plans'?<Button type="primary" icon={<PlusOutlined/>} disabled={!availableShops.length} onClick={()=>openCreate()}>创建计划</Button>:undefined}/>
-        <Card className="filters">
+        <PageHeader title={platform+' · '+pageNames[page]} titleLevel={1} actions={page==='plans'?<Button type="primary" icon={<PlusOutlined/>} disabled={!availableShops.length} onClick={()=>openCreate()}>新建任务</Button>:undefined}/>
+        {page==='plans'?<Card className="plan-query-card"><div className="plan-query-row">
+          <label>计划名称<Input aria-label="计划名称" placeholder="请输入计划名称" allowClear prefix={<SearchOutlined/>} value={querySearch} onChange={e=>setQuerySearch(e.target.value)} onPressEnter={applyPlanFilters}/></label>
+          <label>任务状态<Select aria-label="任务状态" options={statusOptions} value={queryStatus} onChange={setQueryStatus}/></label>
+          <label>店铺<Select aria-label="店铺" options={[{label:'全部店铺',value:'all'},...availableShops.map(s=>({label:s.name,value:s.id}))]} value={queryShop} onChange={setQueryShop}/></label>
+          <label>营销场景<Select aria-label="营销场景" options={sceneOptions} value={queryScene} onChange={setQueryScene}/></label>
+        </div><div className="plan-query-row plan-query-second"><label>开始时间<DatePicker.RangePicker placeholder={['开始日期','结束日期']} value={queryRange} onChange={setQueryRange} style={{width:350}}/></label><Button type="primary" onClick={applyPlanFilters}>查询</Button><Button onClick={resetFilters}>重置</Button><span className="query-count">共 {filteredPlans.length} 条计划</span></div></Card>:<Card className="filters">
           <div className="filter-line">
             <label>店铺<Select aria-label="店铺" value={shop} options={[{label:'全部店铺',value:'all'},...availableShops.map(s=>({label:s.name,value:s.id}))]} onChange={changeShop} style={{width:206}}/></label>
             {page!=='scenes'&&<label>营销场景<Select aria-label="营销场景" value={sceneFilter} onChange={setSceneFilter} options={sceneOptions} style={{width:156}}/></label>}
-            {page==='plans'&&<label>计划状态<Select aria-label="计划状态" value={status} onChange={setStatus} options={statusOptions} style={{width:128}}/></label>}
             {(page==='records'||page==='stats')&&<><label>营销计划<Select aria-label="营销计划" value={planFilter} onChange={setPlanFilter} options={planOptions} style={{width:195}}/></label><label>统计周期<Select aria-label="统计周期" value={dateRange} onChange={setDateRange} options={dateOptions} style={{width:124}}/></label></>}
             <div className="filter-end"><Button onClick={resetFilters}>重置</Button></div>
           </div>
-        </Card>
+        </Card>}
         {page==='scenes'?<>
           <Card className="scene-toolbar">
             <Tabs activeKey={group} onChange={setGroup} items={[{key:'all',label:'全部场景'},...availableGroups.map(g=>({key:g.id,label:g.name}))]}/>
             <div className="scene-tools"><Input placeholder="搜索营销场景" aria-label="搜索营销场景" allowClear prefix={<SearchOutlined/>} value={search} onChange={e=>setSearch(e.target.value)} style={{width:220}}/><Checkbox checked={activeOnly} onChange={e=>setActiveOnly(e.target.checked)}>仅显示运行中的场景</Checkbox><span className="scene-total">共 {sceneResults.length} 个场景</span></div>
           </Card>
           {sceneResults.length?availableGroups.map(g=>{const items=sceneResults.filter(s=>s.group===g.id);return items.length>0&&<section key={g.id} className="scene-section"><h2>{g.name}<span>{items.length}</span></h2><div className="scene-grid">{items.map(s=><SceneCard key={s.id} scene={s} activeCount={activeCount(s.id)} canCreate={availableShops.length>0} onCreate={()=>openCreate(s)} onPlans={()=>go('plans',{sceneId:s.id,status:'active'})}/>)}</div></section>}):<Card><Empty description="暂无匹配的营销场景"><Button onClick={resetFilters}>重置筛选</Button></Empty></Card>}
-        </>:page==='plans'?<Card className="list-panel"><div className="table-toolbar"><Input aria-label="搜索营销计划" placeholder="搜索营销计划" allowClear prefix={<SearchOutlined/>} value={search} onChange={e=>setSearch(e.target.value)} style={{width:240}}/><span>共 {filteredPlans.length} 条计划</span></div><Table rowKey="id" columns={planColumns} dataSource={filteredPlans} scroll={{x:940}} pagination={{pageSize:10,hideOnSinglePage:true}} locale={{emptyText:'暂无营销计划'}}/></Card>:page==='records'?<Card className="list-panel"><Table rowKey="id" columns={recordColumns} dataSource={visibleRecords} scroll={{x:850}} pagination={{pageSize:10,hideOnSinglePage:true}} locale={{emptyText:'暂无执行记录'}}/></Card>:<Card className="list-panel"><Table rowKey="id" columns={statsColumns} dataSource={stats} scroll={{x:930}} pagination={{pageSize:10,hideOnSinglePage:true}} locale={{emptyText:'暂无效果数据'}}/></Card>}
-    <Modal open={creating} title="创建营销计划" okText="保存草稿" cancelText="取消" width={500} onCancel={()=>setCreating(false)} onOk={()=>saveDraft().catch(()=>{})} forceRender>
-      <Form form={form} layout="vertical" className="event-draft-form" initialValues={{}}>
-        <Form.Item label="营销场景" name="sceneId" rules={[{required:true,message:'请选择营销场景'}]}><Select placeholder="请选择营销场景" options={visibleScenes.map(s=>({label:s.name,value:s.id}))} onChange={v=>{setDraftScene(v);form.setFieldValue('shopId',undefined)}}/></Form.Item>
-        <Form.Item label="店铺" name="shopId" rules={[{required:true,message:'请选择店铺'}]}><Select placeholder="请选择店铺" options={candidateShops.map(s=>({label:s.platform+' · '+s.name,value:s.id}))}/></Form.Item>
-        <Form.Item label="计划名称" name="name" rules={[{required:true,whitespace:true,message:'请输入计划名称'}]}><Input maxLength={40} showCount placeholder="请输入计划名称"/></Form.Item>
-      </Form>
-    </Modal>
+        </>:page==='plans'?<>{filteredPlans.length?<><div className="marketing-plan-grid">{filteredPlans.slice((listPage-1)*8,listPage*8).map(p=><PlanCard key={p.id} plan={p} shopName={shopById[p.shopId].name} onAction={action=>handlePlanAction(p,action)}/>)}</div>{filteredPlans.length>8&&<div className="plan-pagination"><Pagination current={listPage} pageSize={8} total={filteredPlans.length} showSizeChanger={false} onChange={setListPage}/></div>}</>:<Card><Empty description="暂无符合条件的营销计划"><Button onClick={resetFilters}>重置筛选</Button></Empty></Card>}</>:page==='records'?<Card className="list-panel"><Table rowKey="id" columns={recordColumns} dataSource={visibleRecords} scroll={{x:850}} pagination={{pageSize:10,hideOnSinglePage:true}} locale={{emptyText:'暂无执行记录'}}/></Card>:<Card className="list-panel"><Table rowKey="id" columns={statsColumns} dataSource={stats} scroll={{x:930}} pagination={{pageSize:10,hideOnSinglePage:true}} locale={{emptyText:'暂无效果数据'}}/></Card>}
   </div>
 }
 

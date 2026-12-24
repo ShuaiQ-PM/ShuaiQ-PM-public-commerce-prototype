@@ -47,14 +47,52 @@ export const scenes: Scene[] = [
   {id:'product-repeat',group:'retention',name:'商品回购营销',trigger:'商品达到预计复购周期',description:'提醒客户按需补货或再次购买。',platforms:tb},
   {id:'festival',group:'retention',name:'节日营销',trigger:'到达设定节日',description:'在节日期间向目标客户发送关怀。',platforms:tb},
 ];
-export type Plan = {id:number; name:string; sceneId:string; shopId:string; status:'active'|'draft'|'paused'; date:string};
+export type AudienceMode = 'all'|'recommended'|'custom'|'rfm';
+export type PlanConfig = {
+  conditionEnabled:boolean; conditionField:string; conditionOp:string; conditionValue?:number;
+  delay:string; frequency:'limited'|'unlimited'; frequencyDays:number; frequencyTimes:number;
+  audience:AudienceMode; audienceGroups:string[]; includeUnpaid:boolean; excludeWechat:boolean;
+  excludeRepeated:boolean; repeatDays:number; smsEnabled:boolean; signature?:string; templateId?:string; remark?:string;
+  residual:'next'|'drop'; tracking:boolean;
+};
+export const defaultPlanConfig:PlanConfig = {
+  conditionEnabled:false,conditionField:'订单金额',conditionOp:'eq',delay:'immediate',frequency:'limited',frequencyDays:30,frequencyTimes:1,
+  audience:'all',audienceGroups:[],includeUnpaid:true,excludeWechat:false,excludeRepeated:false,repeatDays:7,
+  smsEnabled:true,residual:'drop',tracking:false,
+};
+export type PlanStatus = 'active'|'draft'|'paused'|'ended';
+export type Plan = {id:number;name:string;sceneId:string;shopId:string;status:PlanStatus;date:string;startAt:string;endAt:string;config?:PlanConfig};
+const activePeriod={startAt:'2026-12-15 09:00:00',endAt:'2027-01-31 20:00:00'};
+const endedPeriod={startAt:'2026-11-01 09:00:00',endAt:'2026-12-14 20:00:00'};
 export const initialPlans:Plan[] = [
-  {id:1,name:'旗舰店未支付订单提醒',sceneId:'unpaid',shopId:'DY101',status:'active',date:'2026-12-18'},
-  {id:2,name:'天猫日常催付',sceneId:'unpaid',shopId:'TB201',status:'active',date:'2026-12-12'},
-  {id:3,name:'天猫支付感谢',sceneId:'paid',shopId:'TB201',status:'active',date:'2026-12-16'},
-  {id:4,name:'京东发货通知',sceneId:'shipped',shopId:'JD301',status:'active',date:'2026-12-15'},
-  {id:5,name:'家居店会员欢迎',sceneId:'join',shopId:'DY102',status:'draft',date:'2026-12-21'},
-  {id:6,name:'天猫新客个性化包裹',sceneId:'parcel',shopId:'TB201',status:'paused',date:'2026-12-17'},
-  {id:7,name:'旗舰店售后服务提醒',sceneId:'aftercare',shopId:'DY101',status:'active',date:'2026-12-19'},
+  {id:1,name:'旗舰店未支付订单提醒',sceneId:'unpaid',shopId:'DY101',status:'active',date:'2026-12-18',...activePeriod},
+  {id:2,name:'天猫日常催付',sceneId:'unpaid',shopId:'TB201',status:'active',date:'2026-12-12',...activePeriod},
+  {id:3,name:'天猫支付感谢',sceneId:'paid',shopId:'TB201',status:'active',date:'2026-12-16',...activePeriod},
+  {id:4,name:'京东发货通知',sceneId:'shipped',shopId:'JD301',status:'active',date:'2026-12-15',...activePeriod},
+  {id:5,name:'家居店会员欢迎',sceneId:'join',shopId:'DY102',status:'draft',date:'2026-12-21',...activePeriod},
+  {id:6,name:'天猫新客个性化包裹',sceneId:'parcel',shopId:'TB201',status:'paused',date:'2026-12-17',...activePeriod},
+  {id:7,name:'旗舰店售后服务提醒',sceneId:'aftercare',shopId:'DY101',status:'active',date:'2026-12-19',...activePeriod},
+  {id:8,name:'双十二尾款催付',sceneId:'balance',shopId:'TB201',status:'ended',date:'2026-12-14',...endedPeriod},
+  {id:9,name:'旗舰店发货关怀',sceneId:'shipped',shopId:'DY101',status:'ended',date:'2026-12-14',...endedPeriod},
+  {id:10,name:'京东双十二订单催付',sceneId:'unpaid',shopId:'JD301',status:'ended',date:'2026-12-14',...endedPeriod},
+  {id:11,name:'京东签收后关怀',sceneId:'received',shopId:'JD301',status:'draft',date:'2026-12-21',...activePeriod},
+  {id:12,name:'天猫退款进度通知',sceneId:'refund-success',shopId:'TB201',status:'draft',date:'2026-12-21',...activePeriod},
+  {id:13,name:'天猫双十一物流关怀',sceneId:'shipped',shopId:'TB201',status:'ended',date:'2026-12-13',...endedPeriod},
+  {id:14,name:'家居优选店订单支付关怀',sceneId:'paid',shopId:'DY102',status:'paused',date:'2026-12-17',...activePeriod},
+  {id:15,name:'京东下单关怀',sceneId:'created',shopId:'JD301',status:'paused',date:'2026-12-17',...activePeriod},
 ];
-export const records = initialPlans.filter(p=>p.status!=='draft').flatMap(p => [0,1,2,3,4].map(i=>({id:`EV-${p.id}0${i+1}`,planId:p.id,date:`${['2026-12-21','2026-12-20','2026-12-19','2026-12-13','2026-11-29'][i]} 10:${20+p.id*3+i}:08`,result:i===2&&p.id%2===1?'失败':'成功'})));
+// Each fixture is one attempted execution for a distinct recipient; metrics derive from these rows.
+export const records = initialPlans.filter(p=>p.status!=='draft').flatMap(p => Array.from({length:20+(p.id*13)%62},(_,i)=>{
+  const end=p.status==='ended'?14:21;
+  const day=end-(i%6);
+  return {id:`EV-${p.id}-${String(i+1).padStart(3,'0')}`,planId:p.id,customerId:`${p.shopId}-C-${p.id}-${i}`,date:`2026-12-${String(day).padStart(2,'0')} ${String(9+i%9).padStart(2,'0')}:${String(i*7%60).padStart(2,'0')}:08`,result:i%13===9?'失败':'成功'};
+}));
+export const smsSignatures=[{id:'nebula',name:'星云生活'},{id:'home',name:'星云家居'}];
+export const smsTemplates=[
+  {id:'payment',name:'未支付订单提醒',kind:'通知消息',text:'尊敬的客户，您在{店铺名称}的订单尚未支付，请及时完成付款。如已支付，请忽略本消息。',groups:['payment']},
+  {id:'order',name:'订单服务提醒',kind:'通知消息',text:'您好，您的订单已更新，感谢您选择{店铺名称}。如有疑问，请联系客服。',groups:['order','logistics','afterSale','payment']},
+  {id:'delivery',name:'物流关怀通知',kind:'通知消息',text:'您好，{店铺名称}提醒您关注订单物流进度，如有问题请及时联系客服。',groups:['logistics']},
+  {id:'member',name:'会员关怀通知',kind:'通知消息',text:'您好，感谢您对{店铺名称}的支持，欢迎关注您的会员服务与权益。',groups:['member','retention']},
+  {id:'repurchase',name:'回购优惠提醒',kind:'推广短信',text:'您好，{店铺名称}为您准备了专属回购权益，欢迎回店选购。退订回T。',groups:['retention','member','payment']},
+  {id:'service',name:'客户服务通知',kind:'通知消息',text:'您好，{店铺名称}正在为您处理订单相关服务，请留意最新进度。',groups:['afterSale','order','logistics','member']},
+] as const;
