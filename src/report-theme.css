@@ -229,3 +229,11 @@ body{background:#F6F7FB;font-family:Inter,-apple-system,BlinkMacSystemFont,'Ping
 .system-navigation button:focus-visible{outline:2px solid var(--colors-focus);outline-offset:-3px}
 @media(max-width:1050px){.header{gap:12px}.system-navigation{gap:4px}.system-navigation button{padding:0 9px}}
 @media(max-width:680px){.header .system-name{font-size:14px}.header .brand{gap:5px}.header .brand img.system-logo{width:26px;height:26px}.header{gap:5px}.system-navigation{gap:0}.system-navigation button{font-size:12px;padding:0 6px}.header-right .avatar{display:none}}
+
+/* Platform-specific event marketing navigation */
+.platform-sidebar-menu .ant-menu-submenu-title{font-weight:600;padding-inline-start:12px!important}
+.platform-sidebar-menu .ant-menu-submenu-selected>.ant-menu-submenu-title{color:var(--colors-primary)}
+.platform-sidebar-menu .ant-menu-sub .ant-menu-item{padding-inline-start:32px!important}
+.platform-sidebar-menu .ant-menu-sub{background:transparent!important}
+.platform-menu-icon{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:5px;background:var(--colors-secondary);color:var(--colors-primary);font-size:12px;font-weight:600;line-height:1}
+.sidebar-collapsed .platform-sidebar-menu .ant-menu-submenu-title{padding-inline-start:16px!important}

@@ -1,6 +1,6 @@
 # 公域运营系统交互原型
 
-基于 Indigo SaaS Kit、React、TypeScript、Ant Design 5 和 ECharts 的独立前端原型，使用本地模拟数据演示公域运营系统的 15 张经营分析报表、事件营销场景与计划管理，以及店铺管理和数据设置。
+基于 Indigo SaaS Kit、React、TypeScript、Ant Design 5 和 ECharts 的独立前端原型，使用本地模拟数据演示公域运营系统的 15 张经营分析报表、淘宝、京东、抖店独立事件营销场景与计划管理，以及店铺管理和数据设置。
 
 ## 快速预览
 
