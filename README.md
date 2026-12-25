@@ -1,6 +1,6 @@
-# 公域运营系统交互原型
+# 星云有客 · 回公域一期交互原型
 
-基于 Indigo SaaS Kit、React、TypeScript、Ant Design 5 和 ECharts 的独立前端原型，使用本地模拟数据演示公域运营系统的 15 张经营分析报表、淘宝、京东、抖店独立事件营销场景与计划管理，以及店铺管理和数据设置。
+使用 React、TypeScript、Ant Design 5 和 ECharts 构建，采用本地模拟数据。可从「回公域」进入概览、销售分析、商品分析和数据设置。事件营销、店铺授权等菜单提供占位入口。
 
 ## 快速预览
 
@@ -32,10 +32,11 @@ npm run build
 - `src/adapter.tsx` 连接 Ant Design 业务组件和模拟报表交互。
 - `src/report-engine.js` 模拟订单数据、客户和商品指标、报表筛选、配置及 Excel 导出。
 - `src/report-theme.css` 报表布局、统一导航和 Indigo 主题适配。
-- `src/EventMarketing.tsx`、`src/mocks/events.ts` 和 `src/event-marketing.css` 事件营销模块的界面、模拟场景、计划和执行数据。
-- `src/MarketingPlanEditor.tsx` 营销计划完整配置表单及短信模板预览。
+- `src/Navigation.tsx` 和 `src/navigation.css` 回公域导航与布局。
+- `src/components/StoreInsight.tsx` 店铺洞察和触达转化。
+- `src/pages/ProductCatalog.tsx` 和 `src/mocks/catalog.ts` 商品库、统一商品 ID 与店铺商品关联。
 - `src/theme/` 蓝紫色主题及中文 Provider。
 - `src/components/` 可复用业务组件与标准控件入口。
 - `docs/index.html` 当前版本独立离线演示文件。
 
-配置发布、店铺授权、报表数据、营销计划草稿、执行记录与权限均为本地模拟逻辑。项目用于产品评审和前端交互演示。
+商品连带分析支持按商品 A 和商品 B 筛选。商品复购分析默认显示商品排行，勾选「展示 SKU」可查看规格明细。选择「查询指定商品」后可按商品或 SKU 查看复购指标和趋势。

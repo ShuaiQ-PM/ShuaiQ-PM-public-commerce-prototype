@@ -1,0 +1,27 @@
+.catalog { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.catalog-filters .ant-card-body { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+.catalog-filters .ant-select { width:136px; }
+.catalog-filters .ant-select:nth-child(2) { width:184px; }
+.catalog-filters .ant-input-affix-wrapper { flex:1 1 245px; min-width:0; }
+.catalog-filters .ant-input-affix-wrapper input.ant-input,.catalog-field input.ant-input { height:auto; min-height:0; padding:0; }
+.catalog-filters .ant-btn:last-child { margin-left:auto; }
+.catalog .ant-card-head-wrapper { flex-wrap:wrap; gap:12px; }
+.catalog-counts { display:flex; flex-wrap:wrap; align-items:center; gap:22px; font-size:14px; font-weight:500; }
+.catalog-counts b { font-size:18px; margin-left:4px; }
+.catalog-counts .ant-btn { padding:0; }
+.catalog .ant-table { font-size:13px; }
+.catalog .ant-table-cell .ant-btn-link { padding-inline:0; }
+.catalog-name .ant-btn { height:auto; min-height:24px; text-align:left; white-space:normal; }
+.catalog-name small,.ant-drawer .ant-table-cell small { display:block; color:var(--colors-foreground-subtle); font-size:12px; }
+.catalog-meta,.catalog-message { margin-bottom:16px; line-height:24px; color:var(--colors-foreground-muted); }
+.catalog-message { color:var(--colors-primary); }
+.catalog-field { display:flex; gap:14px; align-items:center; margin:16px 0; white-space:nowrap; }
+.catalog-field input.ant-input { height:36px; padding-inline:12px; }
+.catalog-specs>div { display:flex; align-items:center; gap:30px; padding:6px 12px; }
+.catalog-specs>div span:first-child { min-width:124px; }
+@media(max-width:620px){.catalog-filters .ant-select,.catalog-filters .ant-select:nth-child(2){width:100%}.catalog-counts{gap:12px}}
+.catalog .ant-input-affix-wrapper { height:36px; padding-block:0; }
+.catalog-drawer .ant-table-row-expand-icon { min-height:17px; height:17px; padding:0; }
+.catalog-drawer .ant-table-cell .ant-btn-link { padding-inline:4px; }
+.catalog-drawer .ant-table { font-size:13px; }
+.catalog-drawer .ant-table-cell { vertical-align:middle; }

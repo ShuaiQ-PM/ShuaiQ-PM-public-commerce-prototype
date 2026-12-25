@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal, flushSync } from 'react-dom';
-import { Button, Select, Input, Menu, Card, PageHeader, SectionCard, MetricCard, Table, Tabs, Tag, Tooltip, Segmented, Modal, Drawer, SaasProvider, colors } from './components';
-import { Breadcrumb } from 'antd';
-import { EventMarketing, takeEventNavigation, resetEventMarketing, type EventPage } from './EventMarketing';
-import type { Platform } from './mocks/events';
-import type { MenuProps } from 'antd';
+import { Button, Select, Input, Card, PageHeader, SectionCard, MetricCard, Table, Tabs, Tag, Tooltip, Segmented, Modal, Drawer, SaasProvider, colors } from './components';
+import { Breadcrumb, Empty } from 'antd';
+import { ProductCatalog } from './pages/ProductCatalog';
+import { aggregateProducts, getListings } from './mocks/catalog';
+import { StoreInsight } from './components/StoreInsight';
+import { PublicMenu, Toolbar, Rail, type Groups } from './Navigation';
+
 
 const host = document.getElementById('indigo-root')!;
 const root = createRoot(host);
@@ -27,33 +29,11 @@ function styleOf(el:HTMLElement){const styles:Record<string,string>={};for(const
 function propsOf(el:HTMLElement){const result:Record<string,any>={};for(const attr of Array.from(el.attributes)){const {name,value}=attr;if(name==='style'){result.style=styleOf(el);continue;}if(eventNames[name]){result[eventNames[name]]=(event:React.SyntheticEvent<HTMLElement>)=>invoke(value,event.currentTarget,event);continue;}if(name.startsWith('on'))continue;if(name==='value'&&el.tagName==='INPUT'){result.defaultValue=value;continue;}if(name==='checked'){result.defaultChecked=true;continue;}if(name==='selected')continue;const prop=attrNames[name]||name;result[prop]=booleanAttrs.has(name)?true:value;}return result;}
 function childrenOf(el:Node){return Array.from(el.childNodes).map((node,i)=>convert(node,i));}
 function plainText(el:Element|null){return el?.textContent?.trim()||'';}
-function buttonNode(el:HTMLButtonElement,key:number|string){const p=propsOf(el);const classes=el.className;const tip=el.getAttribute('data-tip');const custom=el.classList.contains('rfm-cell')||el.classList.contains('tree-toggle')||el.classList.contains('ann')||el.classList.contains('mark');if(custom)return <button {...p} key={key}>{childrenOf(el)}</button>;
+function buttonNode(el:HTMLButtonElement,key:number|string){const p=propsOf(el);const classes=el.className;const tip=el.getAttribute('data-tip');const custom=el.classList.contains('performance-row')||el.classList.contains('rfm-cell')||el.classList.contains('tree-toggle')||el.classList.contains('ann')||el.classList.contains('mark');if(custom)return <button {...p} key={key}>{childrenOf(el)}</button>;
  const isLink=el.classList.contains('link')||el.classList.contains('status-action')||el.classList.contains('help')||el.classList.contains('icon-button')||el.classList.contains('close');const type=el.classList.contains('primary')?'primary':isLink?'text':'default';delete p.type;delete p['data-tip'];delete p['data-tip-title'];const btn=<Button {...p} key={key} className={`${classes} kit-button`.trim()} type={type} danger={el.classList.contains('danger')||el.classList.contains('delete-action')} htmlType="button">{childrenOf(el)}</Button>;
  return tip?<Tooltip key={key} title={tip} trigger={['hover','focus']}>{btn}</Tooltip>:btn;}
 function SelectControl({el}:{el:HTMLSelectElement}){const opts=Array.from(el.options).map(o=>({label:o.textContent||o.value,value:o.value,disabled:o.disabled}));const initial=el.value;const [value,setValue]=useState(initial);const ref=useRef<HTMLSelectElement>(null);const p=propsOf(el),label=el.getAttribute('aria-label')||el.closest('label')?.childNodes[0]?.textContent?.trim()||undefined;const onChange=(next:string)=>{setValue(next);if(ref.current){ref.current.value=next;invoke(el.getAttribute('onchange'),ref.current,new Event('change'));}};const longest=Math.max(...opts.map(o=>o.label.length),8);const preferred=el.style.width||el.style.maxWidth||`${Math.max(130,Math.min(250,longest*12+42))}px`;
- return <span className="kit-select-wrap" style={{width:preferred,maxWidth:'100%'}}><select id={el.id||undefined} aria-hidden="true" tabIndex={-1} style={{display:'none'}} ref={ref} defaultValue={initial} onChange={e=>onChange(e.currentTarget.value)}>{opts.map((o,i)=><option key={`${o.value}-${i}`} value={o.value} disabled={o.disabled}>{o.label}</option>)}</select><Select aria-label={label} value={value} options={opts} disabled={el.disabled} onChange={onChange} popupMatchSelectWidth={false} size={el.closest('.pagination')?'small':'middle'} className={`kit-select ${p.className||''}`} style={{width:'100%'}}/></span>;
-}
-function MenuView({nav}:{nav:HTMLElement}){
- const [compact,setCompact]=useState(document.body.classList.contains('sidebar-collapsed'));
- useEffect(()=>{const update=()=>setCompact(document.body.classList.contains('sidebar-collapsed'));const observer=new MutationObserver(update);observer.observe(document.body,{attributes:true,attributeFilter:['class']});return()=>observer.disconnect()},[]);
- const groups=Array.from(nav.querySelectorAll(':scope > .nav-group'));
- const actions:Record<string,string>={};
- let selected='',selectedGroup='';
- const menuItems:MenuProps['items']=groups.map((group,i)=>{
-  const key=`group-${i}`,label=plainText(group.querySelector('.nav-title'));
-  const children=Array.from(group.querySelectorAll('button')).map((btn,j)=>{
-   const name=btn.dataset.navLabel||plainText(btn),itemKey=`${i}-${j}`,icon=btn.querySelector('.nav-icon')?.innerHTML||'';
-   actions[itemKey]=btn.getAttribute('onclick')||'';
-   if(btn.classList.contains('active')){selected=itemKey;selectedGroup=key}
-   return {key:itemKey,label:name,title:name,icon:<span className="kit-menu-icon" dangerouslySetInnerHTML={{__html:icon}}/>};
-  });
-  if((group as HTMLElement).dataset.collapsible==='true')return {key,label,children,icon:<span className="platform-menu-icon">{label.slice(0,1)}</span>};
-  return {type:'group',key,label,children};
- });
- const hasSubmenus=groups.some(group=>(group as HTMLElement).dataset.collapsible==='true');
- const [openGroups,setOpenGroups]=useState<string[]>(selectedGroup?[selectedGroup]:[]);
- const foot=nav.querySelector('.nav-foot');
- return <><Menu className={'kit-menu sidebar-menu'+(hasSubmenus?' platform-sidebar-menu':'')} mode="inline" inlineCollapsed={compact} items={menuItems} selectedKeys={selected?[selected]:[]} openKeys={hasSubmenus?openGroups:undefined} onOpenChange={setOpenGroups} onClick={({key})=>invoke(actions[key])}/>{foot?convert(foot,999):null}</>;
+ return <span className="kit-select-wrap" style={{width:preferred,maxWidth:'100%'}}><select id={el.id||undefined} aria-hidden="true" tabIndex={-1} style={{display:'none'}} ref={ref} defaultValue={initial} onChange={e=>onChange(e.currentTarget.value)}>{opts.map((o,i)=><option key={`${o.value}-${i}`} value={o.value} disabled={o.disabled}>{o.label}</option>)}</select><Select showSearch={el.hasAttribute('data-searchable')} optionFilterProp="label" aria-label={label} value={value} options={opts} disabled={el.disabled} onChange={onChange} popupMatchSelectWidth={false} size={el.closest('.pagination')?'small':'middle'} className={`kit-select ${p.className||''}`} style={{width:'100%'}}/></span>;
 }
 function headerNode(el:HTMLElement,key:number|string){const original=el.querySelector('h1');if(!original)return <div {...propsOf(el)} key={key}>{childrenOf(el)}</div>;const breadcrumb=el.querySelector('.breadcrumb');const desc=el.querySelector('p');const actions=el.querySelector('.heading-actions')||Array.from(el.children).find(n=>n.tagName==='BUTTON');return <div key={key} className="kit-page-header">{breadcrumb?<Breadcrumb items={plainText(breadcrumb).split('/').map(v=>({title:v.trim()}))}/>:null}<PageHeader title={plainText(original)} description={desc?plainText(desc):undefined} actions={actions?convert(actions,0):null} titleLevel={1}/></div>;}
 function metricNode(el:HTMLElement,key:number|string){const title=el.querySelector(':scope > .card-title');const value=el.querySelector(':scope > .value');if(!title||!value)return null;const unit=value.querySelector('.unit');const copy=value.cloneNode(true) as HTMLElement;copy.querySelector('.unit')?.remove();const foot=el.querySelector(':scope > .card-foot');return <div key={key} className={`${el.className} kit-metric-wrapper`}><MetricCard title={<span className="kit-metric-title">{childrenOf(title)}</span>} value={plainText(copy)} suffix={unit?plainText(unit):undefined} caption={foot?<span className="kit-metric-compare">{childrenOf(foot)}</span>:null} className={el.classList.contains('highlight')?'kit-metric-highlight':''}/></div>;}
@@ -63,6 +43,10 @@ function regularTable(el:HTMLElement,key:number|string){const table=el.querySele
 }
 function convert(node:Node,key:number|string):ReactNode{if(node.nodeType===Node.TEXT_NODE)return node.textContent;if(node.nodeType!==Node.ELEMENT_NODE)return null;const el=node as HTMLElement;const tag=el.tagName.toLowerCase();if(el.namespaceURI==='http://www.w3.org/2000/svg')return <span key={key} className="kit-svg" dangerouslySetInnerHTML={{__html:el.outerHTML}}/>;if(tag==='button')return buttonNode(el as HTMLButtonElement,key);if(tag==='select')return <SelectControl key={key} el={el as HTMLSelectElement}/>;
  if(tag==='input'){const input=el as HTMLInputElement,p=propsOf(el);if(['checkbox','radio','hidden'].includes(input.type))return <input {...p} key={key}/>;const inputProps={...p};delete inputProps.className;return <Input {...inputProps} key={key} className={`kit-input ${p.className||''}`}/>;}
+ if(el.hasAttribute('data-catalog'))return <ProductCatalog key={key} source={JSON.parse(el.dataset.catalog!)} onReport={(shop,id)=>invokeGlobal('openProductReport('+JSON.stringify(shop)+','+JSON.stringify(id)+')')}/>;
+ if(el.hasAttribute('data-insight'))return <StoreInsight key={key} rows={JSON.parse(el.dataset.insight!)} initialShop={el.dataset.shop||''} onSelect={id=>invokeGlobal('setInsightShop('+JSON.stringify(id)+')')}/>;
+ if(el.classList.contains('filter'))return <Card key={key} className="report-filters" styles={{body:{padding:0}}}><div {...propsOf(el)}>{childrenOf(el)}</div></Card>;
+ if(el.classList.contains('pending-page'))return <Card key={key} className="pending-page"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={plainText(el)}/></Card>;
  if(el.classList.contains('page-heading'))return headerNode(el,key);
  if(el.classList.contains('card')){const card=metricNode(el,key);if(card)return card;}
  if(el.classList.contains('panel')&&el.querySelector(':scope > .panel-head')){const card=panelNode(el,key);if(card)return card;}
@@ -72,9 +56,19 @@ function convert(node:Node,key:number|string):ReactNode{if(node.nodeType===Node.
  const props=propsOf(el);if(['img','br','hr','wbr','area','col','meta','link'].includes(tag))return React.createElement(tag,{...props,key});return React.createElement(tag,{...props,key},childrenOf(el));}
 import React from 'react';
 
-function preparePage(){clearViews('main','nav');pageEnhanced=false;}
-function enhancePage(){if(pageEnhanced)return;pageEnhanced=true;const nav=document.getElementById('nav')!,main=document.getElementById('main')!;const navCopy=nav.cloneNode(true) as HTMLElement;const mainCopy=main.cloneNode(true) as HTMLElement;nav.replaceChildren();main.replaceChildren();portals.set('nav',{target:nav,content:<MenuView nav={navCopy}/>,revision:++revision});const eventPage=mainCopy.querySelector<HTMLElement>('[data-event-page]');const content=eventPage?<EventMarketing page={eventPage.dataset.eventPage as EventPage} platform={eventPage.dataset.eventPlatform as Platform} shops={JSON.parse(eventPage.dataset.eventShops||'[]')} initialSelection={takeEventNavigation()} onNavigate={page=>invokeGlobal('goEventPage('+JSON.stringify(eventPage.dataset.eventPlatform)+','+JSON.stringify(page)+')')}/>:<>{childrenOf(mainCopy)}</>;portals.set('main',{target:main,content,revision:++revision});commit();}
+let selectedPage = '';
+function renderNavigation(groups:Groups,page:string,go:(page:string)=>void){
+  if(selectedPage===page)return;
+  if(!selectedPage){
+    portals.set('toolbar',{target:document.getElementById('toolbar')!,content:<Toolbar groups={groups} go={go}/>,revision:0});
+    portals.set('rail',{target:document.getElementById('rail')!,content:<Rail go={go}/>,revision:0});
+  }
+  selectedPage=page;
+  portals.set('menu',{target:document.getElementById('publicMenu')!,content:<PublicMenu groups={groups} page={page} go={go}/>,revision:0});
+}
+function preparePage(){clearViews('main');pageEnhanced=false;}
+function enhancePage(){if(pageEnhanced)return;pageEnhanced=true;const main=document.getElementById('main')!;const mainCopy=main.cloneNode(true) as HTMLElement;main.replaceChildren();const content=<>{childrenOf(mainCopy)}</>;portals.set('main',{target:main,content,revision:++revision});commit();}
 function clearLayer(){clearViews('layer');}
 function enhanceLayer(){const target=document.getElementById('layer')!;const modal=target.querySelector('.modal');const drawer=target.querySelector('.drawer');const el=(modal||drawer) as HTMLElement|null;if(!el)return;const title=plainText(el.querySelector('.modal-header h2'));const body=el.querySelector('.modal-body')!,footer=el.querySelector('.modal-footer')!;const bodyContent=<div className="kit-overlay-body">{childrenOf(body)}</div>;const footerContent=<div className="kit-overlay-footer">{childrenOf(footer)}</div>;const close=()=>invokeGlobal('closeLayer()');target.replaceChildren();const content=modal?<Modal open getContainer={false} title={title} width={el.classList.contains('wide')?720:560} onCancel={close} footer={footerContent} className="kit-modal" destroyOnClose keyboard>{bodyContent}</Modal>:<Drawer open getContainer={false} title={title} width={Math.min(480,window.innerWidth-16)} onClose={close} footer={footerContent} className="kit-drawer" keyboard>{bodyContent}</Drawer>;replaceView('layer',target,content);}
 function showToast(text:string){const target=document.getElementById('toasts')!;clearViews('toast');target.replaceChildren();replaceView('toast',target,<div className="kit-toast"><span className="kit-toast-dot"/>{text}</div>);window.setTimeout(()=>clearViews('toast'),3400);}
-export const bridge={preparePage,enhancePage,clearLayer,enhanceLayer,showToast,resetEventMarketing};
+export const bridge={aggregateProducts,getListings,renderNavigation,preparePage,enhancePage,clearLayer,enhanceLayer,showToast};

@@ -50,7 +50,7 @@ function PlanCard({plan,shopName,onAction}:{plan:Plan;shopName:string;onAction:(
  </Card>
 }
 
-export function EventMarketing({page,platform,shops,onNavigate,initialSelection}:{page:Page;platform:Platform;shops:Shop[];onNavigate:(page:Page)=>void;initialSelection:NavigationOptions}){
+export function EventMarketing({page,platform,shops,onPlatform,onNavigate,initialSelection}:{page:Page;platform:Platform;shops:Shop[];onPlatform:(platform:Platform)=>void;onNavigate:(page:Page)=>void;initialSelection:NavigationOptions}){
   const {message,modal}=AntApp.useApp();
   const shopById=Object.fromEntries(shops.map(s=>[s.id,s]));
   const savedShop=session.shops[platform];
@@ -129,10 +129,16 @@ export function EventMarketing({page,platform,shops,onNavigate,initialSelection}
     {title:'执行失败次数',dataIndex:'failed',key:'failed',align:'right' as const},
     {title:'执行成功率',key:'rate',align:'right' as const,render:(_:unknown,p:typeof stats[number])=>p.count?(p.succeeded/p.count*100).toFixed(2)+'%':'—'},
   ];
-  if(editor)return <div className="event-marketing"><Breadcrumb items={[{title:'公域运营'},{title:'事件营销'},{title:platform},{title:'营销计划'},{title:editor.mode==='view'?'计划详情':editor.mode==='edit'?'编辑计划':'新建计划'}]} className="crumb"/><MarketingPlanEditor key={editor.mode+'-'+(editor.plan?.id??editor.sceneId??'new')} platform={platform} shops={availableShops} scenes={visibleScenes} initialScene={editor.sceneId} initialShop={shop==='all'?undefined:shop} plan={editor.plan} mode={editor.mode} onCancel={()=>{setEditor(null);window.scrollTo({top:0})}} onSubmit={savePlan}/></div>;
+  if(editor)return <div className="event-marketing"><Breadcrumb items={[{title:'回公域'},{title:'事件营销'},{title:platform},{title:'营销计划'},{title:editor.mode==='view'?'计划详情':editor.mode==='edit'?'编辑计划':'新建计划'}]} className="crumb"/><MarketingPlanEditor key={editor.mode+'-'+(editor.plan?.id??editor.sceneId??'new')} platform={platform} shops={availableShops} scenes={visibleScenes} initialScene={editor.sceneId} initialShop={shop==='all'?undefined:shop} plan={editor.plan} mode={editor.mode} onCancel={()=>{setEditor(null);window.scrollTo({top:0})}} onSubmit={savePlan}/></div>;
   return <div className="event-marketing">
-        <Breadcrumb items={[{title:'公域运营'},{title:'事件营销'},{title:platform},{title:pageNames[page]}]} className="crumb"/>
+        <Breadcrumb items={[{title:'回公域'},{title:'事件营销'},{title:platform},{title:pageNames[page]}]} className="crumb"/>
         <PageHeader title={platform+' · '+pageNames[page]} titleLevel={1} actions={page==='plans'?<Button type="primary" icon={<PlusOutlined/>} disabled={!availableShops.length} onClick={()=>openCreate()}>新建任务</Button>:undefined}/>
+        <div className="event-switches">
+          <Select aria-label="平台" value={platform} onChange={onPlatform}
+            options={['淘宝','京东','抖店'].map(value=>({value,label:value}))}/>
+          <Tabs activeKey={page} onChange={value=>onNavigate(value as Page)}
+            items={Object.entries(pageNames).map(([key,label])=>({key,label}))}/>
+        </div>
         {page==='plans'?<Card className="plan-query-card"><div className="plan-query-row">
           <label>计划名称<Input aria-label="计划名称" placeholder="请输入计划名称" allowClear prefix={<SearchOutlined/>} value={querySearch} onChange={e=>setQuerySearch(e.target.value)} onPressEnter={applyPlanFilters}/></label>
           <label>任务状态<Select aria-label="任务状态" options={statusOptions} value={queryStatus} onChange={setQueryStatus}/></label>
